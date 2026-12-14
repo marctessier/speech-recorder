@@ -1,0 +1,116 @@
+# Publishes your EveryVoice SpeechRecorder site on GitHub Pages, whenever
+# main changes (or when run by hand from the Actions tab):
+#
+# 1. downloads the version of the app named in `speech-recorder-version`,
+# 2. adds your `config/` folder and checks community-config.yaml,
+# 3. sets the address the app runs at (your custom domain, or
+#    <owner>.github.io/<repo>/), and publishes it.
+#
+# Until Pages is turned on (Settings → Pages → Source: GitHub Actions) and
+# ./setup.sh has filled in the Supabase details, it says what's left to do in
+# the run's summary, and publishes nothing.
+name: Publish the site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publish at a time; a newer one waits rather than cancelling this one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Prepare the site
+    # The template itself has nothing to publish: only the copies made from it.
+    if: github.repository != 'EveryVoiceTTS/speech-recorder-starter'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the site is ready to publish
+        id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          todo=()
+          if ! gh api "repos/${GITHUB_REPOSITORY}/pages" > /dev/null 2>&1; then
+            todo+=("Turn on GitHub Pages: **Settings → Pages → Source: GitHub Actions**.")
+          fi
+          if grep -Eq '<project-ref>|sb_publishable_<key>' config/community-config.yaml; then
+            todo+=("Run \`./setup.sh\` on your computer, then commit and push \`config/\`.")
+          fi
+          if [[ ${#todo[@]} -eq 0 ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Not published yet"
+            echo
+            for item in "${todo[@]}"; do echo "- $item"; done
+            echo
+            echo "See [Setting up a site](https://speech-recorder.everyvoice.ca/supabase-setup)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "Not published yet:" "${todo[@]}"
+
+      - name: Find the site's address
+        if: steps.ready.outputs.ready == 'true'
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Download the app
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '[:space:]' < speech-recorder-version)"
+          echo "Using EveryVoice SpeechRecorder ${version}"
+          gh release download "${version}" --repo EveryVoiceTTS/SpeechRecorder \
+            --pattern "speech-recorder-${version}.zip"
+          unzip -q "speech-recorder-${version}.zip"
+          mv "speech-recorder-${version}" release
+
+      - name: Check community-config.yaml
+        if: steps.ready.outputs.ready == 'true'
+        run: node release/tools/check-config.cjs config/community-config.yaml
+
+      - name: Add the config, and set the site's address
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          # "" for a custom domain or <owner>.github.io, "/<repo>" otherwise.
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          cp -R config/. release/site/config/
+          sed -E -i "s#<base href=\"[^\"]*\"[[:space:]]*/?>#<base href=\"${BASE_PATH}/\">#" \
+            release/site/index.html release/site/404.html
+          grep -o '<base[^>]*>' release/site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          path: release/site
+
+  deploy:
+    name: Publish
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Show the site's address
+        run: echo "### Published at ${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"

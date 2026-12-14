@@ -1,0 +1,81 @@
+# Your community's EveryVoice SpeechRecorder settings. Fill this in, then push:
+# the "Publish the site" workflow checks it and publishes your site with it.
+#
+# This file is public (it's served with your site), so never put passwords,
+# storage credentials or Supabase's secret key in it. See the `storage` and
+# `authentication` sections below.
+
+community:
+  ## Shown at the top of every page.
+  name: "My Community"
+  ## Shown on the sign-in page: "Questions? Contact ...".
+  contact_email: coordinator@example.org
+  ## The font prompts are shown in (optional). BC Sans is used by default; it
+  ## covers BC's Indigenous orthographies, but not, for example, syllabics.
+  ## `url` is the font file, relative to this file: put it in a fonts/ folder
+  ## next to it. WOFF2 is the smallest format.
+  # prompt_font:
+  #   family: Noto Sans Canadian Aboriginal
+  #   url: fonts/NotoSansCanadianAboriginal.woff2
+
+## Recording: clips are saved as lossless 16-bit mono WAV files.
+##
+## min_clip_duration_ms: shorter recordings are rejected ("too short").
+## max_clip_duration_ms: a recording stops automatically at this length.
+##   Optional: 15000 (15 seconds) if left out, and at most 30000.
+## sampling_rate: the sample rate (Hz) of the saved WAV files: 16000, 22050,
+##   24000, 44100, 48000, or 96000. The microphone is recorded at its own rate
+##   and converted down to this one. Audio is never upsampled: if a speaker's
+##   microphone runs at a lower rate, their files are saved at that rate.
+recording:
+  min_clip_duration_ms: 1000
+  max_clip_duration_ms: 15000
+  sampling_rate: 48000
+  ## Reasons a speaker can choose when skipping a prompt (optional). Leave
+  ## out for just a text box. Each can be up to 150 characters.
+  # skip_reasons:
+  #   - The prompt has a mistake in it
+  #   - I don't know how to say it
+  #   - I'm not comfortable saying it
+  ## Also offer "Other", with a text box for the speaker's own reason
+  ## (optional, true by default).
+  # allow_other_skip_reason: true
+
+## The Review page (optional).
+# review:
+#   ## Reasons a reviewer can choose when marking a clip invalid (optional).
+#   ## Leave out for just a text box. Each can be up to 150 characters.
+#   invalid_reasons:
+#     - Background noise
+#     - Cut off at the start or end
+#     - Doesn't match the text
+#     - Mispronounced
+#   ## Also offer "Other", with a text box for the reviewer's own reason
+#   ## (optional, true by default).
+#   allow_other_invalid_reason: true
+
+## Storage. Where recordings go isn't set here: this file is public, so it
+## must never hold storage credentials.
+##
+##   - With Supabase sign-in (below), recordings go through the storage broker,
+##     a Supabase Edge Function whose secrets choose the bucket or service.
+##     See https://speech-recorder.everyvoice.ca/storage
+##
+## device_copy: also save each recording to a folder on the speaker's computer.
+##   off      - never (the default).
+##   optional - speakers choose, with a toggle on the Record page.
+##   always   - every speaker is asked to pick a folder.
+##   Only Chrome and Edge support this; other browsers explain that they can't.
+storage:
+  device_copy: off
+
+## Authentication: Supabase configuration. Provides user authentication services.
+##
+## A future alternative might be Auth0, but only Supabase is currently supported.
+## Use your own Supabase project's URL and publishable key (Project Settings →
+## API Keys); see https://speech-recorder.everyvoice.ca/supabase-setup.
+## Never put the secret (service-role) key here: this file is served publicly.
+authentication:
+  type: supabase
+  url: https://<project-ref>.supabase.co
+  publishable_key: sb_publishable_<key>
