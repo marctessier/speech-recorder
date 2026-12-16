@@ -77,5 +77,5 @@ storage:
 ## Never put the secret (service-role) key here: this file is served publicly.
 authentication:
   type: supabase
-  url: https://<project-ref>.supabase.co
-  publishable_key: sb_publishable_<key>
+  url: https://hotgpburdabmhluqyvph.supabase.co
+  publishable_key: sb_publishable_O1-_1-g6PYfrQNMKjdiliA_1cvVpoxj
